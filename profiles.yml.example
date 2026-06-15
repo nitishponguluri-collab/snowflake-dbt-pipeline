@@ -1,0 +1,28 @@
+snowflake_dev:
+  target: dev
+  outputs:
+    dev:
+      type: snowflake
+      account: "<YOUR_ACCOUNT>.us-east-1"        # e.g. xy12345.us-east-1
+      user: "<YOUR_USERNAME>"
+      password: "<YOUR_PASSWORD>"                 # or use authenticator: externalbrowser
+      role: TRANSFORMER_ROLE
+      warehouse: TRANSFORM_WH
+      database: HEALTHCARE_DEV
+      schema: DBT_<YOUR_USERNAME>                 # personal dev schema
+      threads: 4
+      client_session_keep_alive: false
+      query_tag: dbt_dev
+
+    prod:
+      type: snowflake
+      account: "<YOUR_ACCOUNT>.us-east-1"
+      user: "<SERVICE_ACCOUNT_USER>"
+      password: "<SERVICE_ACCOUNT_PASSWORD>"
+      role: TRANSFORMER_PROD_ROLE
+      warehouse: TRANSFORM_PROD_WH
+      database: HEALTHCARE_PROD
+      schema: DBT_PROD
+      threads: 8
+      client_session_keep_alive: false
+      query_tag: dbt_prod

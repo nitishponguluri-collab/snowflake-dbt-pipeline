@@ -1,0 +1,60 @@
+name: healthcare_data_platform
+version: "1.0.0"
+config-version: 2
+
+profile: snowflake_dev
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+snapshot-paths: ["snapshots"]
+analysis-paths: ["analyses"]
+test-paths: ["tests"]
+macro-paths: ["macros"]
+
+target-path: "target"
+clean-targets:
+  - "target"
+  - "dbt_packages"
+
+models:
+  healthcare_data_platform:
+    staging:
+      +materialized: view
+      +schema: staging
+      +tags: ["staging", "raw"]
+    intermediate:
+      +materialized: view
+      +schema: intermediate
+      +tags: ["intermediate"]
+    marts:
+      +materialized: table
+      +schema: marts
+      +tags: ["marts", "analytics"]
+      dim_members:
+        +tags: ["dimension", "scd2"]
+      dim_providers:
+        +tags: ["dimension"]
+      fact_claims:
+        +materialized: table
+        +cluster_by: ["claim_date", "member_id"]
+        +tags: ["fact"]
+      fact_eligibility:
+        +materialized: table
+        +cluster_by: ["eligibility_month", "member_id"]
+        +tags: ["fact"]
+
+seeds:
+  healthcare_data_platform:
+    +schema: reference
+    +tags: ["seed", "reference"]
+
+snapshots:
+  healthcare_data_platform:
+    +target_schema: snapshots
+    +tags: ["snapshot", "scd2"]
+
+vars:
+  start_date: "2020-01-01"
+  healthcare_data_platform:
+    source_database: RAW
+    source_schema: HEALTHCARE_RAW

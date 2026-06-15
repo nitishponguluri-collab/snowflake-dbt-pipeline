@@ -1,0 +1,150 @@
+version: 2
+
+models:
+  - name: dim_members
+    description: >
+      Conformed member dimension. One current row per member, enriched with active
+      plan details from eligibility and SCD2 tracking columns from member_snapshot.
+    columns:
+      - name: member_key
+        description: "Surrogate key for the member dimension."
+        tests: [not_null, unique]
+      - name: member_id
+        description: "Natural key from the source system."
+        tests: [not_null, unique]
+      - name: subscriber_id
+        description: "ID of the policy subscriber (may equal member_id for self)."
+      - name: first_name
+        tests: [not_null]
+      - name: last_name
+        tests: [not_null]
+      - name: full_name
+        tests: [not_null]
+      - name: date_of_birth
+        tests: [not_null]
+      - name: current_age
+        description: "Age in full years as of today."
+        tests: [not_null]
+      - name: gender
+        tests:
+          - accepted_values:
+              values: ['M', 'F', 'X', 'UNKNOWN']
+      - name: member_status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['ACTIVE', 'INACTIVE', 'TERMINATED', 'PENDING']
+      - name: is_active
+        tests: [not_null]
+      - name: current_plan_id
+        description: "Plan ID from the most recent active eligibility span."
+      - name: enrollment_date
+        tests: [not_null]
+
+  - name: dim_providers
+    description: >
+      Provider dimension sourced from raw provider records and the provider_types
+      seed. Includes active-contract flag and specialist classification.
+    columns:
+      - name: provider_id
+        tests: [not_null, unique]
+      - name: npi_number
+        description: "10-digit National Provider Identifier."
+        tests: [not_null, unique]
+      - name: provider_name
+        tests: [not_null]
+      - name: specialty_code
+        tests: [not_null]
+      - name: provider_type_code
+        tests: [not_null]
+      - name: provider_type_name
+        description: "Human-readable type from provider_types seed."
+      - name: is_specialist
+        description: "True if the provider type is classified as a specialist."
+      - name: is_in_network
+        tests: [not_null]
+      - name: is_active_contract
+        tests: [not_null]
+
+  - name: fact_claims
+    description: >
+      Claim-level fact table. Grain is one row per claim. Financial columns are
+      expressed in decimal dollars. Clustered by claim_date and member_id in
+      Snowflake for efficient time-range and member-range queries.
+    columns:
+      - name: claim_id
+        description: "Natural key; unique per claim."
+        tests: [not_null, unique]
+      - name: member_key
+        description: "Foreign key to dim_members."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_members')
+              field: member_key
+      - name: member_id
+        tests: [not_null]
+      - name: provider_id
+        description: "Foreign key to dim_providers."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_providers')
+              field: provider_id
+      - name: plan_id
+        tests: [not_null]
+      - name: claim_date
+        tests: [not_null]
+      - name: service_start_date
+        tests: [not_null]
+      - name: claim_status
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['SUBMITTED', 'APPROVED', 'DENIED', 'PENDING', 'ADJUSTED']
+      - name: claim_amount
+        description: "Total billed amount in USD."
+        tests: [not_null]
+      - name: paid_amount
+        description: "Amount paid by the payer in USD."
+        tests: [not_null]
+      - name: denied_amount
+        description: "Amount denied by the payer in USD."
+        tests: [not_null]
+      - name: is_denied
+        tests: [not_null]
+      - name: is_paid
+        tests: [not_null]
+
+  - name: fact_eligibility
+    description: >
+      Monthly eligibility fact. Grain is one row per member per plan per calendar
+      month. Enables member-month calculations for PMPM cost and utilisation analyses.
+      Clustered by eligibility_month and member_id in Snowflake.
+    columns:
+      - name: eligibility_fact_key
+        description: "Surrogate key: member_id + plan_id + eligibility_month."
+        tests: [not_null, unique]
+      - name: member_key
+        description: "Foreign key to dim_members."
+        tests:
+          - not_null
+          - relationships:
+              to: ref('dim_members')
+              field: member_key
+      - name: member_id
+        tests: [not_null]
+      - name: plan_id
+        tests: [not_null]
+      - name: eligibility_month
+        description: "First day of the calendar month for this eligibility record."
+        tests: [not_null]
+      - name: coverage_days
+        description: "Number of days the member was covered within the eligibility_month."
+        tests: [not_null]
+      - name: premium_amount
+        description: "Monthly premium amount in USD."
+        tests: [not_null]
+      - name: is_full_month_covered
+        description: "True when the member was covered for at least 28 days in the month."
+        tests: [not_null]

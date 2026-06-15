@@ -1,0 +1,130 @@
+version: 2
+
+sources:
+  - name: healthcare_raw
+    database: "{{ var('source_database') }}"
+    schema: "{{ var('source_schema') }}"
+    description: "Raw healthcare data ingested from upstream operational systems."
+    loader: fivetran
+    loaded_at_field: _fivetran_synced
+    freshness:
+      warn_after: {count: 12, period: hour}
+      error_after: {count: 24, period: hour}
+
+    tables:
+      - name: claims
+        description: "Raw claims submitted by providers for member services."
+        columns:
+          - name: claim_id
+            description: "Unique identifier for each claim."
+            tests: [not_null, unique]
+          - name: member_id
+            description: "Foreign key to the members table."
+            tests: [not_null]
+          - name: claim_date
+            description: "Date the claim was submitted."
+            tests: [not_null]
+          - name: claim_status
+            description: "Current status of the claim."
+            tests:
+              - accepted_values:
+                  values: ['SUBMITTED', 'APPROVED', 'DENIED', 'PENDING', 'ADJUSTED']
+
+      - name: eligibility
+        description: "Member eligibility and coverage records."
+        columns:
+          - name: eligibility_id
+            tests: [not_null, unique]
+          - name: member_id
+            tests: [not_null]
+          - name: effective_date
+            tests: [not_null]
+
+      - name: members
+        description: "Core member demographic and enrollment data."
+        columns:
+          - name: member_id
+            tests: [not_null, unique]
+          - name: date_of_birth
+            tests: [not_null]
+          - name: member_status
+            tests:
+              - accepted_values:
+                  values: ['ACTIVE', 'INACTIVE', 'TERMINATED', 'PENDING']
+
+models:
+  - name: stg_claims
+    description: >
+      Staged claims data with standardised column names, explicit casts, and null
+      claim_id rows removed. Financials remain in integer cents for lossless storage.
+    columns:
+      - name: claim_id
+        description: "Unique claim identifier."
+        tests: [not_null, unique]
+      - name: member_id
+        description: "Member the claim belongs to."
+        tests: [not_null]
+      - name: provider_id
+        description: "Provider who submitted the claim."
+        tests: [not_null]
+      - name: claim_date
+        description: "Date the claim was submitted."
+        tests: [not_null]
+      - name: claim_status
+        description: "Normalised claim status."
+        tests:
+          - not_null
+          - accepted_values:
+              values: ['SUBMITTED', 'APPROVED', 'DENIED', 'PENDING', 'ADJUSTED']
+      - name: claim_amount_cents
+        description: "Total billed amount in cents."
+        tests: [not_null]
+      - name: loaded_at
+        description: "Timestamp when this row was loaded by dbt."
+        tests: [not_null]
+
+  - name: stg_eligibility
+    description: >
+      Staged eligibility records cleaned and cast. Rows with null member_id or
+      effective_date are excluded.
+    columns:
+      - name: eligibility_id
+        tests: [not_null, unique]
+      - name: member_id
+        tests: [not_null]
+      - name: plan_id
+        tests: [not_null]
+      - name: effective_date
+        tests: [not_null]
+      - name: plan_type
+        tests:
+          - accepted_values:
+              values: ['HMO', 'PPO', 'EPO', 'HDHP', 'POS']
+      - name: coverage_tier
+        tests:
+          - accepted_values:
+              values: ['EMPLOYEE_ONLY', 'EMPLOYEE_PLUS_SPOUSE', 'EMPLOYEE_PLUS_CHILDREN', 'FAMILY']
+
+  - name: stg_members
+    description: >
+      Staged member demographic data. Includes a surrogate key derived from member_id
+      for use across the dimensional model.
+    columns:
+      - name: member_key
+        description: "Surrogate key generated from member_id."
+        tests: [not_null, unique]
+      - name: member_id
+        description: "Natural key from the source system."
+        tests: [not_null, unique]
+      - name: date_of_birth
+        tests: [not_null]
+      - name: gender
+        tests:
+          - accepted_values:
+              values: ['M', 'F', 'X', 'UNKNOWN']
+      - name: state
+        description: "Two-letter US state code."
+      - name: member_status
+        tests:
+          - accepted_values:
+              values: ['ACTIVE', 'INACTIVE', 'TERMINATED', 'PENDING']

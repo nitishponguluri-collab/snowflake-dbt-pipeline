@@ -1,0 +1,11 @@
+provider_type_code,provider_type_name,is_specialist
+PCP,Primary Care Physician,false
+SPEC,General Specialist,true
+CARD,Cardiologist,true
+ONCO,Oncologist,true
+ORTHO,Orthopedic Surgeon,true
+PEDS,Pediatrician,false
+OB,Obstetrician/Gynecologist,true
+PSYCH,Psychiatrist,true
+DERM,Dermatologist,true
+ER,Emergency Medicine Physician,false
