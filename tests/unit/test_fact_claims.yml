@@ -1,0 +1,12 @@
+unit_tests:
+  - name: test_fact_claims_amount_calculation
+    model: fact_claims
+    given:
+      - input: ref('int_member_claims')
+        rows:
+          - {claim_id: 'CLM001', member_id: 'MEM001', claim_amount: 10000, paid_amount: 8000, denied_amount: 2000}
+          - {claim_id: 'CLM002', member_id: 'MEM002', claim_amount: 5000, paid_amount: 5000, denied_amount: 0}
+    expect:
+      rows:
+        - {claim_id: 'CLM001', total_amount_usd: 100.00, paid_amount_usd: 80.00}
+        - {claim_id: 'CLM002', total_amount_usd: 50.00, paid_amount_usd: 50.00}

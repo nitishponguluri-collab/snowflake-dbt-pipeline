@@ -1,28 +1,31 @@
-snowflake_dev:
+# profiles.yml.example
+# Snowflake password authentication is deprecated from August 31, 2026
+# Use key-pair or OAuth authentication only
+
+healthcare_data_platform:
   target: dev
   outputs:
     dev:
       type: snowflake
-      account: "<YOUR_ACCOUNT>.us-east-1"        # e.g. xy12345.us-east-1
-      user: "<YOUR_USERNAME>"
-      password: "<YOUR_PASSWORD>"                 # or use authenticator: externalbrowser
-      role: TRANSFORMER_ROLE
-      warehouse: TRANSFORM_WH
-      database: HEALTHCARE_DEV
-      schema: DBT_<YOUR_USERNAME>                 # personal dev schema
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH') }}"
+      private_key_passphrase: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE') }}"
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA') }}"
       threads: 4
       client_session_keep_alive: false
-      query_tag: dbt_dev
-
     prod:
       type: snowflake
-      account: "<YOUR_ACCOUNT>.us-east-1"
-      user: "<SERVICE_ACCOUNT_USER>"
-      password: "<SERVICE_ACCOUNT_PASSWORD>"
-      role: TRANSFORMER_PROD_ROLE
-      warehouse: TRANSFORM_PROD_WH
-      database: HEALTHCARE_PROD
-      schema: DBT_PROD
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT') }}"
+      user: "{{ env_var('SNOWFLAKE_USER_PROD') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PATH_PROD') }}"
+      private_key_passphrase: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_PASSPHRASE', '') }}"
+      role: "{{ env_var('SNOWFLAKE_ROLE_PROD') }}"
+      database: "{{ env_var('SNOWFLAKE_DATABASE_PROD') }}"
+      warehouse: "{{ env_var('SNOWFLAKE_WAREHOUSE_PROD') }}"
+      schema: "{{ env_var('SNOWFLAKE_SCHEMA') }}"
       threads: 8
       client_session_keep_alive: false
-      query_tag: dbt_prod

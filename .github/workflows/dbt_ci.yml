@@ -1,87 +1,77 @@
-name: dbt CI
+name: dbt CI Pipeline
 
 on:
   pull_request:
-    branches:
-      - main
-    paths:
-      - "models/**"
-      - "tests/**"
-      - "macros/**"
-      - "snapshots/**"
-      - "seeds/**"
-      - "dbt_project.yml"
-      - "packages.yml"
+    branches: [main]
+  push:
+    branches: [main]
 
 jobs:
   dbt-ci:
-    name: dbt lint, run & test
     runs-on: ubuntu-latest
-    timeout-minutes: 30
-
-    env:
-      DBT_PROFILES_DIR: ${{ github.workspace }}
 
     steps:
-      - name: Checkout repository
+      - name: Checkout code
         uses: actions/checkout@v4
 
-      - name: Set up Python 3.11
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-          cache: pip
 
       - name: Install dbt-snowflake
-        run: pip install dbt-snowflake==1.8.*
-
-      - name: Write profiles.yml from secrets
         run: |
-          cat > profiles.yml << EOF
-          snowflake_dev:
+          pip install --upgrade pip
+          pip install "dbt-snowflake>=1.11.0"
+
+      - name: Create profiles.yml from key-pair auth
+        run: |
+          mkdir -p ~/.dbt
+          cat > ~/.dbt/profiles.yml << EOF
+          healthcare_data_platform:
             target: ci
             outputs:
               ci:
                 type: snowflake
                 account: ${{ secrets.SNOWFLAKE_ACCOUNT }}
                 user: ${{ secrets.SNOWFLAKE_USER }}
-                password: ${{ secrets.SNOWFLAKE_PASSWORD }}
+                private_key_path: /tmp/snowflake_key.p8
                 role: ${{ secrets.SNOWFLAKE_ROLE }}
+                database: ${{ secrets.SNOWFLAKE_DATABASE }}
                 warehouse: ${{ secrets.SNOWFLAKE_WAREHOUSE }}
-                database: HEALTHCARE_CI
-                schema: DBT_CI_${{ github.event.pull_request.number }}
+                schema: dbt_ci_${{ github.run_id }}
                 threads: 4
-                client_session_keep_alive: false
-                query_tag: dbt_ci_pr_${{ github.event.pull_request.number }}
           EOF
 
-      - name: dbt deps
+      - name: Write Snowflake private key
+        run: |
+          echo "${{ secrets.SNOWFLAKE_PRIVATE_KEY }}" > /tmp/snowflake_key.p8
+
+      - name: Install dbt dependencies
         run: dbt deps
 
-      - name: dbt seed
+      - name: Run dbt seed
         run: dbt seed --target ci
 
-      - name: dbt run
+      - name: Run dbt run
         run: dbt run --target ci
 
-      - name: dbt test
+      - name: Run dbt test
         run: dbt test --target ci
 
-      - name: dbt docs generate
-        if: always()
+      - name: Run dbt unit tests
+        run: dbt test --select test_type:unit --target ci
+
+      - name: Generate dbt docs
         run: dbt docs generate --target ci
 
-      - name: Upload dbt docs artifact
-        if: always()
+      - name: Upload dbt docs
         uses: actions/upload-artifact@v4
         with:
-          name: dbt-docs-pr-${{ github.event.pull_request.number }}
+          name: dbt-docs
           path: target/
-          retention-days: 7
 
-      - name: Clean up CI schema
+      - name: Cleanup CI schema
         if: always()
         run: |
-          dbt run-operation drop_schema \
-            --args "{schema_name: DBT_CI_${{ github.event.pull_request.number }}}" \
-            --target ci || true
+          dbt run-operation drop_schema --args '{"schema_name": "dbt_ci_${{ github.run_id }}"}'

@@ -47,6 +47,15 @@ Production-ready data pipeline for healthcare analytics built on **Snowflake** a
 
 ---
 
+## June 2026 Compatibility Notes
+
+- **dbt version**: Requires dbt-snowflake>=1.11.0 (fixes Snowflake column size change from May 2026)
+- **Snowflake auth**: Password authentication deprecated August 31, 2026. This repo uses key-pair authentication only — see profiles.yml.example
+- **Unit tests**: Uses dbt v1.8+ native unit testing (tests/unit/) alongside standard data tests
+- **Snowflake column sizes**: Compatible with Snowflake's May 2026 default column size increase for string/binary types
+
+---
+
 ## Project Structure
 
 ```
